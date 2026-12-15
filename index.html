@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07080b" />
+    <title>Lobby Ready: find your sens, warm up your aim</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307080b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23d4ff3a' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23d4ff3a'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="grain" aria-hidden="true"></div>
+
+    <div id="crosshair" hidden>
+      <i></i><i></i><i></i><i></i><b></b>
+      <div id="hitmarker"><s></s><s></s><s></s><s></s></div>
+      <div id="xh-flash"></div>
+      <div id="xh-msg"></div>
+      <div id="move" hidden>
+        <kbd id="move-l">A</kbd>
+        <div class="move-track"><i class="zone"></i><i id="move-dot"></i></div>
+        <kbd id="move-r">D</kbd>
+      </div>
+    </div>
+    <div id="hurt" aria-hidden="true"></div>
+
+    <div id="hud" hidden>
+      <div class="hud-left">
+        <div id="hud-label"></div>
+        <div id="hud-sub"></div>
+      </div>
+      <div class="hud-center">
+        <div id="hud-time">0:00</div>
+        <div class="hud-bar"><i id="hud-progress"></i></div>
+      </div>
+      <div class="hud-right">
+        <div id="hud-score">0</div>
+        <div id="hud-stat"></div>
+      </div>
+    </div>
+
+    <div id="overlay" hidden></div>
+
+    <main id="menu" class="screen">
+      <header class="topbar">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M16 1v7M16 24v7M1 16h7M24 16h7" stroke="currentColor" stroke-width="2" />
+            <circle cx="16" cy="16" r="2.4" fill="currentColor" />
+          </svg>
+          <span>LOBBY</span><i>/</i><b>READY</b>
+        </div>
+        <div class="top-right">
+          <div class="status" id="raw-status"><span class="dot"></span><span id="raw-chip"></span></div>
+          <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="home">
+        <aside class="rail">
+          <section class="block frame">
+            <div class="kicker"><span>01</span>Your setup</div>
+            <div class="games" id="game-chips"></div>
+            <div class="game-name" id="game-name"></div>
+            <div class="field-row">
+              <label class="field"><span>Sensitivity</span><input id="f-sens" type="number" step="any" min="0" inputmode="decimal" /></label>
+              <label class="field"><span>Mouse DPI</span><input id="f-dpi" type="number" step="any" min="50" inputmode="numeric" /></label>
+            </div>
+            <label class="field" id="f-yaw-wrap" hidden>
+              <span>Game yaw · degrees per count</span>
+              <input id="f-yaw" type="number" step="any" min="0" />
+            </label>
+          </section>
+
+          <section class="block">
+            <div class="kicker">
+              <span>02</span>Convert
+              <label class="mini">@ <input id="f-cdpi" type="number" step="any" min="50" /> DPI</label>
+            </div>
+            <div id="convert-list"></div>
+          </section>
+        </aside>
+
+        <section class="hero">
+          <div class="dial" id="dial"></div>
+          <div class="dial-legend" id="dial-legend"></div>
+          <div class="hero-actions">
+            <button class="cta" data-act="warmup">
+              <span>
+                <span class="cta-t">Start warmup</span>
+                <span class="cta-m" id="warmup-desc"></span>
+              </span>
+              <span class="cta-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+              </span>
+            </button>
+            <button class="cta-2" data-act="finder">
+              <b>Find my sensitivity</b>
+              <span>A/B aim test →</span>
+            </button>
+            <button class="cta-2 squad-btn" data-act="squads">
+              <b><i class="live"></i>Find a 5th</b>
+              <span id="squad-cta">Squad finder →</span>
+            </button>
+          </div>
+        </section>
+
+        <aside class="rail">
+          <section class="block frame" id="today"></section>
+          <section class="block">
+            <div class="kicker"><span>04</span>Drills<em>60 s</em></div>
+            <div id="scenario-list"></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <section id="results" class="screen" hidden></section>
+    <section id="finder" class="screen" hidden></section>
+    <section id="squads" class="screen" hidden></section>
+
+    <div id="drawer" hidden>
+      <div class="drawer-backdrop" data-act="closeSettings"></div>
+      <aside class="drawer-panel">
+        <header>
+          <div class="kicker"><span>⚙</span>Settings</div>
+          <button class="icon-btn" data-act="closeSettings" aria-label="Close settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <label class="field"><span>Field of view · horizontal 16:9</span><input id="f-fov" type="number" step="any" min="30" max="160" /></label>
+        <p class="hint">Only changes what you see, not how far a 360° turn is. Set it to match your game.</p>
+        <label class="field"><span>Input scale</span><input id="f-scale" type="number" step="any" min="0.05" max="10" /></label>
+        <p class="hint">Leave it at 1. Change it only if a 360° turn here clearly needs a different mouse distance than in your game.</p>
+        <label class="field"><span>Volume</span><input id="f-vol" type="range" min="0" max="1" step="0.05" /></label>
+        <div class="field">
+          <span>Crosshair</span>
+          <div class="xh-row">
+            <div class="xh-preview"><div class="xh"><i></i><i></i><i></i><i></i><b></b></div></div>
+            <input id="f-xhair" type="color" aria-label="Crosshair color" />
+          </div>
+        </div>
+        <p class="hint" id="raw-long"></p>
+      </aside>
+    </div>
+
+    <div id="modal" hidden></div>
+    <div id="toast" hidden></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
