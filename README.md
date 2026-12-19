@@ -1,6 +1,6 @@
 # Lobby Ready
 
-**Play it: https://abde03.github.io/lobby-ready/**
+**Play it: https://lobby-ready.vercel.app/**
 
 Find your best sensitivity and warm up your aim before you queue in Valorant, CS2, Apex or Overwatch 2.
 
@@ -76,13 +76,14 @@ To test it alone, sign in with two Discord accounts: one in a normal window and 
 ## Sharing on X
 
 - **Link preview:** the meta tags in `index.html` point to `public/og.png` (1200×630). To change the picture, edit `tools/og.html`, open it on the dev server (`/tools/og.html`) and screenshot it at 1200×630 (`?icon` gives the 180×180 app icon). For screenshots with sample history, open `/tools/seed.html` once in a separate browser profile; `/tools/theme.html?dark` sets the theme and `/tools/card.html` shows a sample result card (dev server only).
+- **Trailer:** `tools/trailer.html` is the launch video: the real app in an iframe, played by an aim bot, with animated titles. Open `/tools/trailer.html` on the dev server to watch it live (`?t=20` starts 20 s in). `node tools/record-trailer.mjs` records it frame by frame on a frozen clock (`tools/vclock.js`) and encodes `launch/lobby-ready-trailer.mp4` (1080p, 60 fps) with Edge's H.264 and AAC encoders. The soundtrack is synthesized in `tools/soundtrack.js`: an original 120 BPM track cut to the trailer, plus the bot's shots and hits at the frames they happened. It needs Playwright (set `PLAYWRIGHT` to its folder if it isn't installed) and Microsoft Edge. `--stills 3,9.5` saves single frames for quick checks.
 - **Post on X** buttons on drill results, the warmup summary and the sensitivity result open a prefilled post with a link to the site. **Share image / Copy image** makes a result card: on phones it opens the share sheet, on desktop it copies the picture so you can paste it into the post.
-- **Lobby links:** `…/lobby-ready/?squads` opens the squad finder. Your open lobby has a "Find players on X" button that posts it with that link.
+- **Lobby links:** `lobby-ready.vercel.app/?squads` opens the squad finder. Your open lobby has a "Find players on X" button that posts it with that link.
 - **Themes:** light by default, dark with the moon button. The choice is kept in the browser (`lobby-ready/theme`). Drills always use the dark look.
 
 ## Putting it online
 
-The site is hosted on GitHub Pages. Every push to `main` builds and publishes it (`.github/workflows/deploy.yml`), which takes a minute or two:
+The site is hosted on Vercel at **https://lobby-ready.vercel.app/**. Vercel is connected to this GitHub repository: every push to `main` builds and publishes it in about a minute, and every other branch gets its own preview link.
 
 ```powershell
 git add -A
@@ -90,7 +91,9 @@ git commit -m "Describe your change"
 git push
 ```
 
-The build reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` from the repository's **Settings → Secrets and variables → Actions → Variables**. The site's address must also be in Supabase under **Authentication → URL Configuration → Redirect URLs**. Changes to `supabase/schema.sql` are not applied automatically: run them in the SQL Editor.
+The build reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` from the Vercel project's **Settings → Environment Variables**. The site's address must also be in Supabase under **Authentication → URL Configuration** (Site URL and Redirect URLs), or Discord sign-in sends people back to the wrong place.
+
+The old address, `abde03.github.io/lobby-ready/`, still works: `.github/workflows/deploy.yml` publishes `redirect/index.html` to GitHub Pages, which forwards visitors (and their `?squads` link) to lobby-ready.vercel.app. Changes to `supabase/schema.sql` are not applied automatically: run them in the SQL Editor.
 
 ## How the matching works
 

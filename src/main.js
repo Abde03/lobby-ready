@@ -1162,8 +1162,14 @@ renderMenu();
 // Phones and tablets without a mouse: say so up front.
 $('#mouse-notice').hidden = !matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
 
-// Test hook for the result screens, dev server only (removed from the build).
-if (import.meta.env.DEV) window.__lobbyReady = { state, record, save: () => saveState(state), showResults, showWarmupSummary, showFinderResult, actions };
+// Test hook for the result screens and the trailer recorder (tools/trailer.html),
+// dev server only (removed from the build).
+if (import.meta.env.DEV) {
+  window.__lobbyReady = {
+    state, record, save: () => saveState(state), showResults, showWarmupSummary, showFinderResult, actions,
+    engine, runner, rpc, currentCm, toMenu, scenarios: SCENARIOS,
+  };
+}
 
-// Shared lobby links (…/lobby-ready/?squads) open the squad finder.
+// Shared lobby links (lobby-ready.vercel.app/?squads) open the squad finder.
 if (returningFromLogin() || new URLSearchParams(location.search).has('squads')) showSquads();

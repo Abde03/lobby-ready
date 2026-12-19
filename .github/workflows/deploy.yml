@@ -1,12 +1,13 @@
-# Builds the app and publishes it to GitHub Pages on every push to main.
-# VITE_SUPABASE_URL and VITE_SUPABASE_KEY are repository variables
-# (Settings → Secrets and variables → Actions → Variables). The publishable key
-# is meant to be public. Without them the squad finder runs in demo mode.
-name: Deploy to GitHub Pages
+# The app now lives on Vercel at https://lobby-ready.vercel.app/ (Vercel builds every push to main).
+# This workflow keeps the old GitHub Pages address (abde03.github.io/lobby-ready/)
+# working: it publishes only a small page that forwards visitors, with their
+# ?squads or other query, to the new address.
+name: Redirect GitHub Pages to lobby-ready.vercel.app
 
 on:
   push:
     branches: [main]
+    paths: [redirect/**, .github/workflows/deploy.yml]
   workflow_dispatch:
 
 permissions:
@@ -21,18 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+      - run: cp redirect/index.html redirect/404.html
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: redirect
 
   deploy:
     needs: build

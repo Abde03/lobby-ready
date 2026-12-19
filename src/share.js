@@ -4,7 +4,7 @@
 // on phones through the share sheet, on desktop copied to the clipboard
 // (paste it into the post) or downloaded as a fallback.
 
-const PUBLIC_URL = 'https://abde03.github.io/lobby-ready/';
+const PUBLIC_URL = 'https://lobby-ready.vercel.app/';
 
 /** The address to share: the site itself, except on a dev machine. */
 export function siteUrl(query = '') {

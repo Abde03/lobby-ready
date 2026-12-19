@@ -1,0 +1,573 @@
+<!doctype html>
+<!-- Dev only: the launch trailer. Plays the real app in an iframe, driven by an
+     aim bot, with animated titles around it. Open /tools/trailer.html on the dev
+     server to watch it live (?t=20 starts 20 s in), or record it frame by frame
+     with tools/record-trailer.mjs. Everything is a function of time, so the
+     recording is smooth. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Lobby Ready trailer</title>
+<style>
+  @font-face { font-family: U; src: url(/node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2) format('woff2'); font-weight: 200 900; }
+  @font-face { font-family: I; src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: M; src: url(/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2) format('woff2'); font-weight: 100 800; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #07080b; color: #f3f1ea; font-family: I, sans-serif; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #bg { position: absolute; inset: -80px; background:
+      linear-gradient(rgba(243,241,234,.04) 1px, transparent 1px) 0 0 / 64px 64px,
+      linear-gradient(90deg, rgba(243,241,234,.04) 1px, transparent 1px) 0 0 / 64px 64px; }
+  #glow { position: absolute; left: 0; top: 0; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(212,255,58,.16), rgba(212,255,58,.05) 55%, transparent); }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.55)); }
+
+  #cam { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+  #win { width: 100%; height: 100%; border-radius: 16px; overflow: hidden; transform-origin: 50% 0;
+      box-shadow: 0 50px 140px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(243,241,234,.10), 0 0 90px -20px rgba(212,255,58,.25); background: #0b0c0f; }
+  #app { width: 1280px; height: 720px; border: 0; display: block; }
+
+  #shade { position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: linear-gradient(transparent, rgba(5,6,8,.72) 60%, rgba(5,6,8,.9)); }
+  #cap { position: absolute; left: 64px; bottom: 44px; }
+  #cap .k { display: flex; align-items: center; gap: 12px; font: 700 15px/1 I; letter-spacing: .14em; text-transform: uppercase; color: #d4ff3a; height: 18px; overflow: hidden; }
+  #cap .k i { display: block; height: 3px; width: 34px; background: #d4ff3a; border-radius: 2px; transform-origin: 0 50%; }
+  #cap .t { margin-top: 14px; overflow: hidden; padding-bottom: 6px; }
+  #cap .t span { display: block; font: 700 44px/1.08 U; letter-spacing: -.03em; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+  #cap .t em { font-style: normal; color: #d4ff3a; }
+
+  #intro { position: absolute; left: 120px; top: 168px; }
+  #intro .l { overflow: hidden; padding: 4px 0 10px; }
+  #intro .l span { display: block; font: 700 78px/1 U; letter-spacing: -.045em; }
+  #intro .l em { font-style: normal; color: #d4ff3a; }
+
+  .mark { display: block; }
+  #logo { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; }
+  #logo .mark { width: 120px; height: 120px; }
+  #logo .word { margin-top: 30px; display: flex; gap: .32em; font: 800 64px/1 U; letter-spacing: .05em; overflow: hidden; padding: 4px 8px; }
+  #logo .word b { color: #d4ff3a; }
+  #logo .word span, #logo .word b { display: block; }
+  #logo p { margin-top: 22px; font: 500 26px/1 I; color: #a9a79e; }
+
+  #wipe { position: absolute; top: -40px; left: 0; width: 1560px; height: 800px; background: #d4ff3a; transform: translateX(-2000px) skewX(-14deg);
+      display: grid; place-items: center; }
+  #wipe::before { content: ''; position: absolute; left: -26px; top: 0; bottom: 0; width: 12px; background: #f3f1ea; }
+  #wipe .mark { width: 90px; height: 90px; transform: skewX(14deg); }
+
+  #cursor { position: absolute; left: 0; top: 0; width: 34px; height: 34px; transform-origin: 6px 4px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  #ripple { position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 3px solid #d4ff3a; }
+
+  #outro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; }
+  #outro .brand { display: flex; align-items: center; gap: 18px; font: 800 34px/1 U; letter-spacing: .05em; }
+  #outro .brand b { color: #d4ff3a; }
+  #outro .brand .mark { width: 58px; height: 58px; }
+  #outro h1 { margin-top: 40px; font: 700 76px/1.02 U; letter-spacing: -.045em; }
+  #outro h1 .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .02em .08em; }
+  #outro h1 .w span { display: inline-block; }
+  #outro h1 em { font-style: normal; color: #d4ff3a; }
+  #outro ul { margin-top: 38px; display: flex; gap: 14px; padding: 0; list-style: none; }
+  #outro li { padding: 15px 22px; border: 1px solid rgba(243,241,234,.16); border-radius: 99px; background: #121418; font: 600 21px/1 I; }
+  #outro li b { color: #d4ff3a; margin-right: 9px; }
+  #outro .url { margin-top: 40px; display: flex; align-items: center; gap: 14px; padding: 18px 28px; border-radius: 14px; background: #d4ff3a; color: #131800; font: 700 30px/1 M; }
+  #outro .url .caret { width: 3px; height: 32px; background: #131800; }
+  #outro small { margin-top: 20px; font: 500 19px/1 I; color: #a9a79e; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="glow"></div>
+  <div id="cam"><div id="win"><iframe id="app" src="/?nolock" scrolling="no"></iframe></div></div>
+  <div id="vignette"></div>
+  <div id="shade"></div>
+  <div id="cap"><div class="k"><i></i><span></span></div><div class="t"><span></span></div></div>
+
+  <div id="intro">
+    <div class="l"><span>Cold aim.</span></div>
+    <div class="l"><span>Wrong sens.</span></div>
+    <div class="l"><span>Squad stuck at <em>4.</em></span></div>
+  </div>
+
+  <div id="logo">
+    <svg class="mark" viewBox="0 0 32 32"><circle class="ring" cx="16" cy="16" r="10.5" fill="none" stroke="#d4ff3a" stroke-width="2.2" pathLength="1" stroke-dasharray="1"/><path class="ticks" d="M16 1v7M16 24v7M1 16h7M24 16h7" stroke="#d4ff3a" stroke-width="2.2"/><circle class="dot" cx="16" cy="16" r="2.4" fill="#d4ff3a"/></svg>
+    <div class="word"><span>LOBBY</span><b>READY</b></div>
+    <p>Warm up before you queue.</p>
+  </div>
+
+  <div id="outro">
+    <div class="brand"><svg class="mark" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5" fill="none" stroke="#d4ff3a" stroke-width="2.2"/><path d="M16 1v7M16 24v7M1 16h7M24 16h7" stroke="#d4ff3a" stroke-width="2.2"/><circle cx="16" cy="16" r="2.4" fill="#d4ff3a"/></svg><span>LOBBY <b>READY</b></span></div>
+    <h1><span class="w"><span>Warm</span></span> <span class="w"><span>up</span></span> <span class="w"><span>before</span></span><br><span class="w"><span>you</span></span> <span class="w"><span><em>queue.</em></span></span></h1>
+    <ul><li><b>1</b>Find your sens</li><li><b>2</b>Warm up in 3 min</li><li><b>3</b>Find a 5th</li></ul>
+    <div class="url"><span id="url-text"></span><i class="caret"></i></div>
+    <small>Free · runs in your browser · no download</small>
+  </div>
+
+  <div id="ripple"></div>
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5h6.3z" fill="#fff" stroke="#07080b" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div id="wipe"><svg class="mark" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5" fill="none" stroke="#131800" stroke-width="2.6"/><path d="M16 1v7M16 24v7M1 16h7M24 16h7" stroke="#131800" stroke-width="2.6"/><circle cx="16" cy="16" r="2.6" fill="#131800"/></svg></div>
+</div>
+
+<script type="module">
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = {
+  linear: (k) => k,
+  outExpo: (k) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k)),
+  outCubic: (k) => 1 - Math.pow(1 - k, 3),
+  inCubic: (k) => k * k * k,
+  inOut: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+  outBack: (k) => 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2),
+};
+
+const END = 38.6; // seconds
+const W = 1280;
+const H = 720;
+const params = new URLSearchParams(location.search);
+const START = Number(params.get('t')) || 0;
+
+const app = $('#app');
+let A; // the app's window
+let L; // the app's test hook (window.__lobbyReady)
+
+// ---------------------------------------------------------------- camera
+
+const FRAMED = { s: 0.84, x: (W - W * 0.84) / 2, y: 26, tilt: 0 };
+const FULL = { s: 1, x: 0, y: 0, tilt: 0 };
+const BELOW = { s: 0.84, x: (W - W * 0.84) / 2, y: 780, tilt: 16 };
+const cams = [];
+function cam(t, view, e = 'inOut') {
+  cams.push({ t, e, tilt: 0, ...view });
+  cams.sort((a, b) => a.t - b.t);
+}
+function camAt(t) {
+  let a = cams[0];
+  for (const c of cams) if (c.t <= t) a = c;
+  const b = cams.find((c) => c.t > t);
+  if (!b) return a;
+  if (b.e === 'cut') return a;
+  const k = ease[b.e](seg(t, a.t, b.t));
+  return { s: lerp(a.s, b.s, k), x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), tilt: lerp(a.tilt, b.tilt, k) };
+}
+
+/** A view that puts element `sel` of the app at stage point (cx, cy), zoomed by s. */
+function focus(sel, s, cx = W / 2, cy = H / 2 - 20) {
+  const el = typeof sel === 'string' ? $(sel, A.document) : sel;
+  const r = el.getBoundingClientRect();
+  let x = cx - s * (r.left + r.width / 2);
+  let y = cy - s * (r.top + r.height / 2);
+  if (s >= 1) {
+    x = clamp(x, W - W * s, 0);
+    y = clamp(y, H - H * s, 0);
+  }
+  return { s, x, y, tilt: 0 };
+}
+
+cam(0, BELOW);
+cam(4.35, BELOW, 'cut');
+cam(5.25, FRAMED, 'outExpo');
+
+// ---------------------------------------------------------------- events
+
+const events = [];
+const at = (t, fn) => events.push({ t, fn, done: false });
+
+// Sample results for the result screens (the drills in the trailer are real).
+const flick = (score, acc, hits) => ({ kind: 'flick', score, acc, hits, shots: Math.round(hits / acc), kps: hits / 35, ttk: 380, overshoot: 0.16 });
+const duel = (score, hits, lost) => ({ kind: 'duel', score, acc: 0.68, hits, shots: hits + 9, lost, bodies: 3, walls: 1, ttk: 302, placement: 0.9 });
+const WARMUP = [
+  { id: 'grid', res: flick(11280, 0.88, 44), avg: 10350 },
+  { id: 'micro', res: flick(7410, 0.81, 30), avg: 6900 },
+  { id: 'angle', res: duel(10620, 12, 2), avg: 9800 },
+  { id: 'jiggle', res: duel(9230, 10, 3), avg: 8700 },
+  { id: 'cstrafe', res: duel(8120, 9, 3), avg: 7900 },
+];
+const T = (name, cm, hits, acc, on) => ({ name, cm, flick: { hits, acc }, track: { onTarget: on } });
+const FINDER = {
+  cm: 38.4,
+  log: [
+    { round: 1, A: T('A', 29.2, 13, 0.76, 0.61), B: T('B', 55.1, 12, 0.72, 0.55), winner: 'A', decidedBy: 'score' },
+    { round: 2, A: T('A', 42.6, 15, 0.84, 0.67), B: T('B', 32.4, 14, 0.79, 0.63), winner: 'A', decidedBy: 'score' },
+    { round: 3, A: T('A', 36.1, 16, 0.86, 0.69), B: T('B', 45.0, 14, 0.8, 0.64), winner: 'A', decidedBy: 'score' },
+    { round: 4, A: T('A', 40.2, 15, 0.83, 0.68), B: T('B', 37.0, 15, 0.85, 0.7), winner: 'B', decidedBy: 'feel' },
+  ],
+};
+
+let drillNo = 0;
+function playDrill(id, countdown = 0) {
+  const r = L.runner;
+  if (r.active) r.quit();
+  L.engine.lock();
+  drillNo++;
+  const s = L.scenarios[id];
+  r.play({
+    id,
+    duration: { grid: 35, micro: 35, angle: 40, jiggle: 40 }[id],
+    radPerCount: L.rpc(L.currentCm()),
+    label: s.name,
+    sub: `Warmup · drill ${drillNo} of 5`,
+    hint: countdown ? 'Hit each target as fast as you can' : '',
+    countdown: countdown || 1e-4, // no countdown: it starts on the next frame
+  });
+  bot.cur = null;
+  bot.cool = 0.12;
+}
+
+function stopDrills() {
+  if (L.runner.active) L.runner.quit();
+}
+
+// Intro → app
+at(7.0, () => playDrill('grid', 1)); // the countdown ends on the drop at 8.0
+cam(6.95, FRAMED);
+cam(7.05, FRAMED);
+cam(7.65, FULL);
+at(12.0, () => playDrill('micro'));
+at(15.0, () => playDrill('angle'));
+at(18.0, () => playDrill('jiggle'));
+cam(21.0, FULL);
+at(21.0, () => {
+  stopDrills();
+  L.showWarmupSummary(WARMUP);
+  cam(21.001, focus('#results .verdict', 1.45, W / 2, 300), 'cut');
+  cam(22.6, focus('#results .verdict', 1.55, W / 2, 300), 'linear');
+  cam(23.5, FRAMED);
+});
+at(25.5, () => {
+  L.showFinderResult(FINDER, L.currentCm());
+  // Close on the result, with the sheet's left edge in view.
+  const sheet = $('#finder .sheet', A.document).getBoundingClientRect();
+  const big = $('#finder .big-value', A.document).getBoundingClientRect();
+  const near = (s, left) => ({ s, x: left - s * sheet.left, y: 330 - s * (big.top + big.height / 2), tilt: 0 });
+  cam(25.501, near(1.36, 70), 'cut');
+  cam(26.9, near(1.42, 56), 'linear');
+  cam(27.7, FRAMED);
+  const scr = $('#finder', A.document);
+  const chart = $('.converge', scr);
+  scroll = { el: scr, from: 0, to: Math.max(0, chart.getBoundingClientRect().top + scr.scrollTop - 150), t0: 28.0, t1: 29.1 };
+});
+at(30.0, () => {
+  scroll = null;
+  L.actions.squads();
+  cam(30.001, { ...FRAMED }, 'cut');
+  cam(33.9, { s: 0.9, x: (W - W * 0.9) / 2, y: 14, tilt: 0 }, 'linear');
+});
+cam(34.0, { s: 0.9, x: (W - W * 0.9) / 2, y: 14, tilt: 0 }, 'linear');
+cam(34.7, { s: 0.72, x: (W - W * 0.72) / 2, y: 820, tilt: 20 }, 'inCubic');
+
+let scroll = null;
+const WIPES = [12.0, 15.0, 18.0, 21.0, 25.5, 30.0];
+
+const CAPS = [
+  [5.4, 6.85, 'Lobby Ready', 'Free. Right in your <em>browser.</em>'],
+  [8.1, 11.8, 'Warmup · 5 drills · 3 min', 'Wake up your <em>aim.</em>'],
+  [12.2, 14.8, 'Micro Precision', 'Head-sized <em>targets.</em>'],
+  [15.2, 17.8, 'Angle Hold', 'Hold the angle. <em>Win the duel.</em>'],
+  [18.2, 20.8, 'Jiggle Peek', 'Wait for the <em>real swing.</em>'],
+  [21.2, 25.3, 'Warmup verdict', 'Know if today is a <em>queue day.</em>'],
+  [25.7, 29.8, 'Sensitivity finder', 'Find your real sens. <em>Blind A/B test.</em>'],
+  [30.2, 33.8, 'Squad finder · Valorant', 'Stuck at 4? <em>Find a 5th.</em>'],
+];
+
+// ---------------------------------------------------------------- aim bot
+
+const bot = { cur: null, from: null, start: 0, cool: 0, time: 0, settle: 0, punch: -9 };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+function anglesTo(p) {
+  const o = L.engine.pos;
+  const dx = p.x - o.x;
+  const dy = p.y - o.y;
+  const dz = p.z - o.z;
+  return [Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))];
+}
+
+function botStep(dt) {
+  const e = L.engine;
+  const r = L.runner;
+  const sc = r.scn;
+  bot.time += dt;
+  if (bot.cool > 0) {
+    bot.cool -= dt;
+    return;
+  }
+  let target = null;
+  let pos = null;
+  if (sc.kind === 'track') {
+    pos = sc.t?.mesh.position;
+  } else if (sc.kind === 'duel') {
+    // Trailer pacing: shorter gaps between duels and shorter waits behind cover.
+    if (!sc.enemy && sc.nextAt - sc.time > 0.3) sc.nextAt = sc.time + 0.3;
+    const en = sc.enemy;
+    if (en && en !== bot.lastEnemy) {
+      bot.lastEnemy = en;
+      for (const st of en.script?.steps || []) if (st.wait > 0.25 && st.wait < 5) st.wait = 0.25;
+    }
+    if (en && en.armed && en.visible()) {
+      target = en;
+      pos = en.headPos;
+    }
+  } else {
+    if (!bot.cur || !e.targets.has(bot.cur)) {
+      let best = Infinity;
+      bot.cur = null;
+      for (const t of e.targets) {
+        const [y, p] = anglesTo(t.mesh.position);
+        const d = Math.hypot(wrap(y - e.yaw), p - e.pitch);
+        if (d < best) {
+          best = d;
+          bot.cur = t;
+        }
+      }
+    }
+    target = bot.cur;
+    pos = bot.cur?.mesh.position;
+  }
+
+  if (!pos) {
+    bot.from = null;
+    // Nothing to shoot: back to the middle, crosshair at head height.
+    e.pitch *= Math.exp(-dt * 5);
+    if (sc.kind === 'duel') e.yaw *= Math.exp(-dt * 3.5);
+    return;
+  }
+  const [ty, tp] = anglesTo(pos);
+  if (sc.kind === 'track') {
+    const k = 1 - Math.exp(-dt * 26);
+    e.yaw += wrap(ty - e.yaw) * k;
+    e.pitch += (tp - e.pitch) * k;
+    return;
+  }
+  // Flick: an eased move from where we were to the target, with a small overshoot.
+  if (!bot.from || bot.from.target !== target) {
+    const dist = Math.hypot(wrap(ty - e.yaw), tp - e.pitch);
+    bot.from = { target, y: e.yaw, p: e.pitch, start: bot.time, dur: 0.12 + 0.13 * clamp(dist / 0.9) };
+  }
+  const f = bot.from;
+  const k = seg(bot.time, f.start, f.start + f.dur);
+  const s = ease.outBack(k);
+  e.yaw = f.y + wrap(ty - f.y) * s;
+  e.pitch = f.p + (tp - f.p) * s;
+  if (k >= 1 && bot.time - f.start - f.dur > 0.02) {
+    const hit = e.cast(e.forward(), false).target;
+    const ok = sc.kind === 'duel' ? hit?.data.part === 'head' : hit === target;
+    if (ok) {
+      e.onShoot?.();
+      bot.from = null;
+      bot.cur = null;
+      bot.cool = sc.kind === 'duel' ? 0.05 : 0.035;
+    }
+  }
+}
+
+function setupBot() {
+  const e = L.engine;
+  const tick = e.onFrame;
+  e.onFrame = (dt, now) => {
+    if (L.runner.state === 'running') botStep(dt);
+    tick(dt, now);
+  };
+  const fb = e.onFeedback;
+  e.onFeedback = (type) => {
+    if (type === 'hit') bot.punch = now();
+    window.__director.sfx.push({ t: now(), type, drill: L.runner.scn?.kind });
+    fb(type);
+  };
+  const shoot = e.onShoot;
+  e.onShoot = () => {
+    window.__director.sfx.push({ t: now(), type: 'shot', drill: L.runner.scn?.kind });
+    shoot();
+  };
+}
+
+// ---------------------------------------------------------------- render
+
+let clock0 = null;
+let nowT = START;
+const now = () => nowT;
+const style = (el, s) => Object.assign(el.style, s);
+
+function render(t) {
+  // Background drift and glow.
+  style($('#bg'), { transform: `translate(${(-t * 6) % 64}px, ${(-t * 3) % 64}px)` });
+  const gx = 640 + Math.sin(t * 0.5) * 220;
+  const gy = 360 + Math.cos(t * 0.37) * 120;
+  style($('#glow'), { transform: `translate(${gx}px, ${gy}px)` });
+
+  // Intro lines.
+  $$('#intro .l span').forEach((el, i) => {
+    const a = 0.5 + i * 0.5;
+    const kin = ease.outExpo(seg(t, a, a + 0.55));
+    const kout = ease.inCubic(seg(t, 2.45 + i * 0.06, 2.75 + i * 0.06));
+    style(el, { transform: `translateY(${(1 - kin) * 110 - kout * 110}%)`, filter: `blur(${(1 - kin) * 10}px)` });
+  });
+  $('#intro').style.visibility = t < 3 ? 'visible' : 'hidden';
+
+  // Logo.
+  const lg = $('#logo');
+  const lin = seg(t, 2.92, 3.5);
+  const lout = ease.inCubic(seg(t, 4.1, 4.45));
+  lg.style.visibility = t > 2.7 && t < 4.5 ? 'visible' : 'hidden';
+  style($('#logo .mark'), { transform: `scale(${0.4 + 0.6 * ease.outBack(lin)}) rotate(${(1 - ease.outExpo(lin)) * -120}deg)`, opacity: clamp(lin * 3) });
+  $('#logo .ring').style.strokeDashoffset = String(1 - ease.outExpo(seg(t, 2.95, 3.6)));
+  const wk = ease.outExpo(seg(t, 3.05, 3.65));
+  style($('#logo .word span'), { transform: `translateY(${(1 - wk) * 110}%)` });
+  style($('#logo .word b'), { transform: `translateY(${(1 - ease.outExpo(seg(t, 3.15, 3.75))) * 110}%)` });
+  const pk = ease.outCubic(seg(t, 3.4, 3.9));
+  style($('#logo p'), { opacity: pk, transform: `translateY(${(1 - pk) * 14}px)` });
+  style(lg, { opacity: 1 - lout, transform: `scale(${1 + lout * 0.12})`, filter: `blur(${lout * 8}px)` });
+
+  // The app window.
+  const c = camAt(t);
+  const pk2 = Math.exp(-(t - bot.punch) * 16);
+  const s = c.s * (1 + (t > 7.65 && t < 21.0 ? 0.012 * pk2 : 0));
+  const x = c.x - (s - c.s) * W / 2;
+  const y = c.y - (s - c.s) * H / 2;
+  style($('#cam'), { transform: `translate(${x}px, ${y}px) scale(${s})` });
+  style($('#win'), {
+    transform: `perspective(1600px) rotateX(${c.tilt}deg)`,
+    borderRadius: `${16 * clamp((1 - c.s) / 0.16)}px`,
+  });
+  $('#cam').style.visibility = c.y < 760 ? 'visible' : 'hidden';
+
+  if (scroll) scroll.el.scrollTop = lerp(scroll.from, scroll.to, ease.inOut(seg(t, scroll.t0, scroll.t1)));
+
+  // Cursor: glides to "Start warmup" and clicks.
+  const btn = A && $('[data-act="warmup"]', A.document);
+  const cur = $('#cursor');
+  const rip = $('#ripple');
+  if (btn && t > 5.6 && t < 7.6) {
+    const r = btn.getBoundingClientRect();
+    const tx = c.x + c.s * (r.left + r.width * 0.42);
+    const ty = c.y + c.s * (r.top + r.height * 0.55);
+    const k = seg(t, 5.7, 6.75);
+    const kx = ease.inOut(k);
+    const ky = ease.outCubic(k);
+    const cx = lerp(1150, tx, kx);
+    const cy = lerp(690, ty, ky);
+    const press = t > 6.98 && t < 7.12 ? 0.82 : 1;
+    style(cur, { visibility: 'visible', transform: `translate(${cx - 6}px, ${cy - 4}px) scale(${press})`, opacity: 1 - seg(t, 7.3, 7.55) });
+    btn.style.transform = t > 6.98 && t < 7.14 ? 'scale(.97)' : '';
+    const rk = seg(t, 7.0, 7.5);
+    style(rip, { visibility: rk > 0 && rk < 1 ? 'visible' : 'hidden', transform: `translate(${tx}px, ${ty}px) scale(${0.2 + ease.outCubic(rk) * 1.1})`, opacity: 0.9 * (1 - rk) });
+  } else {
+    cur.style.visibility = 'hidden';
+    rip.style.visibility = 'hidden';
+  }
+
+  // Captions.
+  const capEl = $('#cap');
+  const cap = CAPS.find(([a, b]) => t >= a && t < b + 0.4);
+  if (cap) {
+    const [a, b, k, title] = cap;
+    if (capEl.dataset.key !== String(a)) {
+      capEl.dataset.key = String(a);
+      $('.k span', capEl).textContent = k;
+      $('.t span', capEl).innerHTML = title;
+    }
+    const kin = ease.outExpo(seg(t, a, a + 0.6));
+    const kout = ease.inCubic(seg(t, b, b + 0.35));
+    capEl.style.visibility = 'visible';
+    style($('.k i', capEl), { transform: `scaleX(${kin})` });
+    style($('.k span', capEl), { transform: `translateY(${(1 - ease.outExpo(seg(t, a + 0.08, a + 0.6))) * 110}%)`, opacity: 1 - kout });
+    style($('.t span', capEl), { transform: `translateY(${(1 - ease.outExpo(seg(t, a + 0.12, a + 0.7))) * 110 + kout * 110}%)` });
+    $('.k i', capEl).style.opacity = String(1 - kout);
+  } else {
+    capEl.style.visibility = 'hidden';
+  }
+  const shadeOn = CAPS.some(([a, b]) => t > a - 0.3 && t < b + 0.5);
+  $('#shade').style.opacity = String(shadeOn ? 1 : 0);
+
+  // Wipes: cover the screen exactly on the cut, then clear.
+  const w = WIPES.find((wt) => t > wt - 0.24 && t < wt + 0.3);
+  const wp = $('#wipe');
+  if (w != null) {
+    let wx;
+    if (t <= w) wx = lerp(-1800, -140, ease.outCubic(seg(t, w - 0.22, w)));
+    else wx = lerp(-140, 1500, ease.inCubic(seg(t, w + 0.04, w + 0.28)));
+    style(wp, { visibility: 'visible', transform: `translateX(${wx}px) skewX(-14deg)` });
+  } else {
+    wp.style.visibility = 'hidden';
+  }
+
+  // Outro.
+  const o = $('#outro');
+  o.style.visibility = t > 34.3 ? 'visible' : 'hidden';
+  if (t > 34.3) {
+    const bk = ease.outExpo(seg(t, 34.4, 35.0));
+    style($('.brand', o), { opacity: bk, transform: `translateY(${(1 - bk) * 20}px)` });
+    style($('.brand .mark', o), { transform: `rotate(${(1 - bk) * -180}deg)` });
+    $$('h1 .w span', o).forEach((el, i) => {
+      const k = ease.outExpo(seg(t, 34.55 + i * 0.1, 35.25 + i * 0.1));
+      el.style.transform = `translateY(${(1 - k) * 110}%)`;
+    });
+    $$('li', o).forEach((el, i) => {
+      const k = ease.outBack(seg(t, 35.35 + i * 0.12, 35.85 + i * 0.12));
+      style(el, { opacity: clamp(k * 2), transform: `translateY(${(1 - k) * 24}px) scale(${0.9 + 0.1 * k})` });
+    });
+    const uk = ease.outBack(seg(t, 35.9, 36.4));
+    style($('.url', o), { opacity: clamp(uk * 2), transform: `scale(${0.85 + 0.15 * uk})` });
+    const full = 'lobby-ready.vercel.app';
+    $('#url-text').textContent = full.slice(0, Math.round(full.length * seg(t, 36.15, 37.0)));
+    $('.caret', o).style.opacity = String(Math.floor(t * 2.4) % 2 ? 0.15 : 1);
+    const sk = ease.outCubic(seg(t, 36.9, 37.4));
+    style($('small', o), { opacity: sk, transform: `translateY(${(1 - sk) * 10}px)` });
+  }
+}
+
+function frame(t) {
+  nowT = t;
+  for (const ev of events) {
+    if (!ev.done && t >= ev.t) {
+      ev.done = true;
+      ev.fn();
+    }
+  }
+  render(t);
+}
+
+function loop(ms) {
+  if (clock0 == null) clock0 = ms;
+  const t = START + (ms - clock0) / 1000;
+  frame(Math.min(t, END));
+  if (t < END) requestAnimationFrame(loop);
+  else window.__director.done = true;
+}
+
+// ---------------------------------------------------------------- start
+
+function seed() {
+  const base = { angle: 9800, jiggle: 8700, cstrafe: 7900, grid: 10400, wide: 8600, micro: 6900 };
+  for (const [id, b] of Object.entries(base)) {
+    for (const k of [0.9, 0.95, 1, 0.97, 1.04, 1.08]) {
+      const score = Math.round(b * k);
+      L.record(L.state, id, L.scenarios[id].kind === 'duel' ? duel(score, 11, 3) : flick(score, 0.82, 30));
+    }
+  }
+  for (const id of ['strafe', 'smooth']) for (const k of [0.9, 1, 1.05]) L.record(L.state, id, { kind: 'track', score: Math.round(640 * k), onTarget: 0.64 * k, acc: null });
+  const day = 86400000;
+  for (const d of [4, 3, 2, 1, 0]) L.state.warmups.push({ t: Date.now() - d * day - 3600000, delta: 0.03 + d * 0.01 });
+  L.save();
+  L.toMenu();
+}
+
+// Cue times for the soundtrack (tools/soundtrack.js). Shots and hits are logged while it plays.
+window.__director = {
+  ready: false, done: false, end: END, start: START, sfx: [],
+  cues: { lines: [0.5, 1.0, 1.5], logo: 3.0, click: 7.0, countdown: 7.0, drop: 8.0, wipes: WIPES, captions: CAPS.map((c) => c[0]), outro: 34.0, typing: [36.15, 37.0], typed: 'lobby-ready.vercel.app'.length },
+};
+app.addEventListener('load', async () => {
+  A = app.contentWindow;
+  L = A.__lobbyReady;
+  await Promise.all([document.fonts.ready, A.document.fonts.ready]);
+  seed();
+  setupBot();
+  // Events before the start time (when previewing from ?t=) run right away.
+  for (const ev of events) if (ev.t < START) { ev.done = true; ev.fn(); }
+  window.__director.ready = true;
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
