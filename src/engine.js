@@ -488,10 +488,8 @@ export class Engine {
   frame(now) {
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    if (this.idle) {
-      this.yaw += dt * 0.05;
-      this.pitch = 0.05 * Math.sin(now / 6000);
-    }
+    // Menus cover the range with a plain background, so don't draw it there.
+    if (this.idle) return;
     this.onFrame?.(dt, now);
     this.camera.position.copy(this.pos);
     this.camera.rotation.set(this.pitch, this.yaw, 0);

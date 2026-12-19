@@ -8,6 +8,7 @@
 import * as sfx from './audio.js';
 import { RANKS, ROLES, REGIONS, LANGS, RIOT_ID, rankCode, clampRank, readyOf, pct, esc, mmss, ago } from './squad-common.js';
 import { createDemoBackend } from './squad-demo.js';
+import { postOnX, siteUrl } from './share.js';
 
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
 const SB_KEY = import.meta.env.VITE_SUPABASE_KEY;
@@ -230,7 +231,7 @@ export function createSquads({ root, state, save, toast, copy, readiness, aimSta
       body.innerHTML = '<div class="sq-empty"><span class="spin"></span>Connecting to the squad finder…</div>';
     } else if (bodyKind === 'signin') {
       body.innerHTML = `<div class="block frame sq-signin">
-        <div class="kicker"><span>Live</span>Sign in to play</div>
+        <div class="kicker">Sign in to play</div>
         <h2>Sign in with Discord</h2>
         <p>You need an account to see live lobbies and post yours. Other players see your rank, role, warmup and drill stats. Your full Riot ID, and your Discord name if you share it, only go to players you team up with.</p>
         <button class="btn primary" data-sq="signin">Sign in with Discord</button>
@@ -270,7 +271,7 @@ export function createSquads({ root, state, save, toast, copy, readiness, aimSta
     const aim = aimStats();
     const rid = m.riotId.trim();
     const chip = (key, label, on) => `<button class="chip-btn${on ? ' on' : ''}" data-sq="${key}">${label}</button>`;
-    $('#sq-me').innerHTML = `<div class="kicker"><span>01</span>You</div>
+    $('#sq-me').innerHTML = `<div class="kicker">Your player card</div>
       <div class="sq-account" id="sq-account"></div>
       <label class="field"><span>Riot ID</span><input id="sq-rid" class="${RIOT_ID.test(rid) ? 'ok' : ''}" data-field="riotId" value="${esc(m.riotId)}" placeholder="Name#TAG" spellcheck="false" autocomplete="off" maxlength="22" /></label>
       <div class="field-row">
@@ -450,7 +451,7 @@ export function createSquads({ root, state, save, toast, copy, readiness, aimSta
     const d = (draft ||= newDraft());
     const open = 5 - d.size;
     const rankOptions = (sel) => RANKS.map((n, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${n}</option>`).join('');
-    return `<div class="kicker"><span>02</span>Post your lobby</div>
+    return `<div class="kicker">Post your lobby</div>
       <div class="field"><span>Your party</span>
         <div class="seg wide">${[1, 2, 3, 4].map((n) => `<button class="${n === d.size ? 'on' : ''}" data-sq="size" data-v="${n}">${n === 1 ? 'Just me' : `${n} of us`}</button>`).join('')}</div>
         <small class="sq-hint">You're looking for <b>${open} player${open === 1 ? '' : 's'}</b>.</small>
@@ -552,7 +553,7 @@ export function createSquads({ root, state, save, toast, copy, readiness, aimSta
       <div class="kicker section-label"><span>Party</span>${count}/5</div>
       <div class="members">${you}${friends}${joined}</div>
       ${full ? '' : `<div class="kicker section-label"><span>Requests</span>${pending.length}</div><div class="requests">${reqs}</div>`}
-      <div class="btns"><button class="btn" data-sq="close">Close lobby</button></div>`;
+      <div class="btns">${full ? '' : `<button class="btn x-btn" data-sq="sharex"><svg class="x-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-7.6 8.7L23.3 22h-7l-5.5-7.2L4.5 22H1.4l8.1-9.3L1 2h7.2l5 6.6L18.9 2Zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20Z"/></svg>Find players on X</button>`}<button class="btn" data-sq="close">Close lobby</button></div>`;
   }
 
   // ---------------------------------------------------------------- report
@@ -713,6 +714,14 @@ export function createSquads({ root, state, save, toast, copy, readiness, aimSta
       case 'copy':
         copy(v);
         break;
+      case 'sharex': {
+        const M = mineNow();
+        if (!M) break;
+        const open = 5 - M.size - M.requests.filter((r) => r.status === 'accepted').length;
+        const roles = M.need.length ? `, need ${M.need.join(' or ')}` : '';
+        postOnX(`${open === 1 ? 'Need a 5th' : `Need ${open} players`} for Valorant ranked: ${RANKS[M.min]}–${RANKS[M.max]}, ${M.region}${roles}${M.mic ? ', mic on' : ''}. Join my lobby on Lobby Ready (open for 20 min):`, siteUrl('?squads'));
+        break;
+      }
       case 'block':
         run(B.block(v).then(() => toast(`${b.dataset.n} is blocked. You won't see each other's lobbies or requests.`)));
         break;

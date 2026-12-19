@@ -73,6 +73,13 @@ To test it alone, sign in with two Discord accounts: one in a normal window and 
 - Rank, warmup and drill stats are typed in or measured by each player's own app, so they can be faked. Checking real ranks needs Riot's official API and an approved app.
 - Every change reloads the visible lists. That's fine for hundreds of players at once, but would need lighter updates for thousands.
 
+## Sharing on X
+
+- **Link preview:** the meta tags in `index.html` point to `public/og.png` (1200×630). To change the picture, edit `tools/og.html`, open it on the dev server (`/tools/og.html`) and screenshot it at 1200×630 (`?icon` gives the 180×180 app icon). For screenshots with sample history, open `/tools/seed.html` once in a separate browser profile; `/tools/theme.html?dark` sets the theme and `/tools/card.html` shows a sample result card (dev server only).
+- **Post on X** buttons on drill results, the warmup summary and the sensitivity result open a prefilled post with a link to the site. **Share image / Copy image** makes a result card: on phones it opens the share sheet, on desktop it copies the picture so you can paste it into the post.
+- **Lobby links:** `…/lobby-ready/?squads` opens the squad finder. Your open lobby has a "Find players on X" button that posts it with that link.
+- **Themes:** light by default, dark with the moon button. The choice is kept in the browser (`lobby-ready/theme`). Drills always use the dark look.
+
 ## Putting it online
 
 The site is hosted on GitHub Pages. Every push to `main` builds and publishes it (`.github/workflows/deploy.yml`), which takes a minute or two:

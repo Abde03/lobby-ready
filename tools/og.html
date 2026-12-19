@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Source of public/og.png (the link preview on X) and public/apple-touch-icon.png.
+     Open /tools/og.html (or ?icon) on the dev server and screenshot the page at
+     1200x630 (180x180 for the icon). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: U; src: url(/node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2) format('woff2'); font-weight: 200 900; }
+  @font-face { font-family: I; src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: M; src: url(/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2) format('woff2'); font-weight: 100 800; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; background: #0b0c0f; color: #f3f1ea; font-family: I, sans-serif; }
+  .card { position: relative; width: 1200px; height: 630px; padding: 64px 72px; background:
+      radial-gradient(520px 420px at 25% 62%, rgba(212,255,58,.11), transparent 70%),
+      linear-gradient(rgba(243,241,234,.035) 1px, transparent 1px) 0 0 / 60px 60px,
+      linear-gradient(90deg, rgba(243,241,234,.035) 1px, transparent 1px) 0 0 / 60px 60px, #0b0c0f; }
+  .brand { display: flex; align-items: center; gap: 16px; font: 700 30px/1 U; letter-spacing: .02em; }
+  .brand svg { width: 46px; height: 46px; }
+  h1 { margin-top: 74px; font: 700 66px/1.04 U; letter-spacing: -.035em; }
+  h1 em { font-style: normal; color: #d4ff3a; }
+  p { margin-top: 26px; max-width: 30ch; font: 500 29px/1.4 I; color: #a9a79e; }
+  ul { position: absolute; left: 72px; bottom: 58px; display: flex; gap: 12px; padding: 0; list-style: none; }
+  li { padding: 13px 20px; border: 1px solid rgba(243,241,234,.16); border-radius: 99px; background: #14161a; font: 600 22px/1 I; }
+  li b { color: #d4ff3a; font-weight: 700; margin-right: 8px; }
+  .dial { position: absolute; right: 70px; top: 128px; width: 300px; height: 300px; }
+  .dial .n { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .dial .n b { font: 600 66px/1 U; letter-spacing: -.03em; }
+  .dial .n span { margin-top: 10px; font: 600 20px/1 I; color: #d4ff3a; }
+  .dial .n small { margin-top: 10px; font: 500 18px/1 M; color: #a9a79e; }
+  .url { position: absolute; right: 72px; bottom: 70px; font: 600 22px/1 M; color: #a9a79e; }
+  /* app icon */
+  body.icon { width: 180px; height: 180px; }
+  body.icon .card { display: none; }
+  .ic { display: none; }
+  body.icon .ic { display: block; width: 180px; height: 180px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand">
+    <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5" fill="none" stroke="#d4ff3a" stroke-width="2.2"/><path d="M16 1v7M16 24v7M1 16h7M24 16h7" stroke="#d4ff3a" stroke-width="2.2"/><circle cx="16" cy="16" r="2.4" fill="#d4ff3a"/></svg>
+    Lobby Ready
+  </div>
+  <h1>Warm up<br />before you <em>queue.</em></h1>
+  <p>Find your sens, warm up your aim in 3 minutes, find a 5th for Valorant ranked.</p>
+  <ul><li><b>1</b>Find your sens</li><li><b>2</b>Warm up</li><li><b>3</b>Find a 5th</li></ul>
+  <div class="dial">
+    <svg viewBox="0 0 400 400">
+      <path d="M81.2 318.8A168 168 0 1 1 318.8 318.8" fill="none" stroke="rgba(243,241,234,.16)" stroke-width="3"/>
+      <path d="M130 352A168 168 0 0 1 264 45" fill="none" stroke="rgba(243,241,234,.3)" stroke-width="6" opacity=".0"/>
+      <path d="M81.2 318.8A168 168 0 0 1 133 46" fill="none" stroke="#d4ff3a" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="133" cy="46" r="8" fill="#0b0c0f" stroke="#d4ff3a" stroke-width="4"/>
+    </svg>
+    <div class="n"><b>40.8</b><span>cm/360</span><small>0.4 · 800 DPI</small></div>
+  </div>
+  <div class="url">abde03.github.io/lobby-ready</div>
+</div>
+<svg class="ic" viewBox="0 0 180 180"><rect width="180" height="180" fill="#0b0c0f"/><circle cx="90" cy="90" r="46" fill="none" stroke="#d4ff3a" stroke-width="11"/><path d="M90 22v30M90 128v30M22 90h30M128 90h30" stroke="#d4ff3a" stroke-width="11" stroke-linecap="round"/><circle cx="90" cy="90" r="12" fill="#d4ff3a"/></svg>
+<script>if (location.search.includes('icon')) document.body.classList.add('icon');</script>
+</body>
+</html>

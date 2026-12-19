@@ -9,6 +9,7 @@ import { findSensitivity, FINDER_FLICK, FINDER_TRACK, RANGE } from './finder.js'
 import { GAMES, gameById, yawOf, cm360, sensFor, radPerCount, fmtSens, roundTo } from './games.js';
 import { loadState, saveState, record, best, average, history } from './storage.js';
 import { createSquads, returningFromLogin } from './squads.js';
+import { postOnX, shareImage, shareButtons } from './share.js';
 import * as sfx from './audio.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -32,6 +33,34 @@ let retry = null; // re-runs the last drill or warmup
 let finderPick = null; // cm/360 offered on the finder result screen
 let finderAvg = null;
 let modalPick = null;
+let shareData = null; // { text, card } for the result on screen
+
+// ---------------------------------------------------------------- theme
+
+const THEME_KEY = 'lobby-ready/theme';
+const theme = () => document.documentElement.dataset.theme || 'light';
+
+function setTheme(t) {
+  // Switch in one go: with transitions on, some colours fade and look wrong for a moment.
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
+  root.dataset.theme = t;
+  try {
+    localStorage.setItem(THEME_KEY, t);
+  } catch {
+    // private mode: the switch still works for this visit
+  }
+  renderThemeButton();
+}
+
+function renderThemeButton() {
+  const label = theme() === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+  const b = $('#theme-btn');
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  $('#theme-color').content = theme() === 'light' ? '#f3f4f0' : '#0b0c0f';
+}
 
 const ROUTINES = {
   // Tactical shooters: wake up the flicks, then duels from cover and counter-strafing.
@@ -39,6 +68,9 @@ const ROUTINES = {
   // Hero / battle-royale shooters: more tracking.
   tracking: [['smooth', 40], ['strafe', 40], ['grid', 40], ['wide', 35], ['smooth', 30]],
 };
+
+/** Warmup length in minutes, to the nearest half minute (3 s countdown per drill). */
+const routineMinutes = (g) => Math.round(ROUTINES[g.style].reduce((s, [, d]) => s + d + 3, 0) / 30) / 2;
 
 // Broad ranges most players of these games sit in. Context for the dial, not a rule.
 const TYPICAL = { tactical: [30, 60], tracking: [20, 40] };
@@ -62,9 +94,14 @@ function tween(el, to, decimals = 0, dur = 700) {
   const from = Number(el.dataset.v ?? 0);
   el.dataset.v = to;
   cancelAnimationFrame(el._raf);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.textContent = decimals ? to.toFixed(decimals) : fmtInt(to);
+    return;
+  }
   const t0 = performance.now();
   const step = (now) => {
-    const k = Math.min(1, (now - t0) / dur);
+    // A frame's timestamp can be a little before t0: clamp, or the number dips below the start.
+    const k = Math.min(1, Math.max(0, (now - t0) / dur));
     const v = from + (to - from) * (1 - (1 - k) ** 3);
     el.textContent = decimals ? v.toFixed(decimals) : fmtInt(v);
     if (k < 1) el._raf = requestAnimationFrame(step);
@@ -105,9 +142,9 @@ function timeAgo(t) {
 }
 
 function rawLine() {
-  if (engine.rawInput === true) return 'Raw input on: Windows mouse acceleration is bypassed.';
-  if (engine.rawInput === false) return 'Raw input isn\'t available in this browser. Use Chrome or Edge, or turn off "Enhance pointer precision" in Windows.';
-  return 'Works best in Chrome or Edge, which give the app raw mouse input. Checked when your first drill starts.';
+  if (engine.rawInput === true) return 'Raw mouse input is on: Windows mouse acceleration is skipped, so turns match your game.';
+  if (engine.rawInput === false) return 'This browser can\'t skip Windows mouse acceleration. Use Chrome or Edge, or turn off "Enhance pointer precision" in Windows.';
+  return 'Works best in Chrome or Edge: they skip Windows mouse acceleration, so turns match your game. Checked when your first drill starts.';
 }
 
 // ---------------------------------------------------------------- profile
@@ -220,9 +257,7 @@ function renderMenu() {
   $('#f-yaw-wrap').hidden = !g.custom;
   $('#f-cdpi').placeholder = p.dpi;
 
-  const routine = ROUTINES[g.style];
-  const secs = routine.reduce((s, [, d]) => s + d + 3, 0);
-  $('#warmup-desc').textContent = `${routine.length} drills · ${Math.round(secs / 30) / 2} min · tuned for ${g.custom ? 'your game' : g.short}`;
+  $('#warmup-desc').textContent = `${ROUTINES[g.style].length} drills · ${routineMinutes(g)} min · tuned for ${g.custom ? 'your game' : g.name}`;
 
   renderStatus();
   updateDial();
@@ -237,7 +272,7 @@ function renderStatus() {
   const el = $('#raw-status');
   el.classList.toggle('on', engine.rawInput === true);
   el.classList.toggle('off', engine.rawInput === false);
-  $('#raw-chip').textContent = engine.rawInput === true ? 'Raw input on' : engine.rawInput === false ? 'Raw input off' : 'Raw input · not checked yet';
+  $('#raw-chip').textContent = engine.rawInput === true ? 'Raw mouse input on' : engine.rawInput === false ? 'Mouse acceleration may apply' : 'Best in Chrome or Edge';
   el.title = rawLine();
   $('#raw-long').textContent = rawLine();
 }
@@ -273,7 +308,7 @@ function buildDial() {
   const full = arcPath(-135, 135, r);
   $('#dial').innerHTML = `<svg class="dial-svg" viewBox="0 0 460 460" aria-hidden="true">
       <defs>
-        <radialGradient id="dialGlow"><stop offset="0" stop-color="#d4ff3a" stop-opacity=".08"/><stop offset="1" stop-color="#d4ff3a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="dialGlow"><stop offset="0" style="stop-color:var(--accent)" stop-opacity=".07"/><stop offset="1" style="stop-color:var(--accent)" stop-opacity="0"/></radialGradient>
       </defs>
       <circle cx="${c}" cy="${c}" r="${r - 6}" class="glow"/>
       <circle cx="${c}" cy="${c}" r="${r + 54}" class="orbit"/>
@@ -287,9 +322,9 @@ function buildDial() {
       <g id="dial-needle" class="needle"><line x1="${c}" y1="${c - r - 26}" x2="${c}" y2="${c - r + 12}"/><circle cx="${c}" cy="${c - r}" r="5.5"/></g>
     </svg>
     <div class="dial-center">
-      <div class="dial-kicker">Your feel</div>
+      <div class="dial-kicker">Your sensitivity</div>
       <div class="dial-num" id="dial-num">–</div>
-      <div class="dial-unit">cm / 360°</div>
+      <div class="dial-unit">cm/360</div>
       <div class="dial-sub" id="dial-sub"></div>
     </div>`;
 }
@@ -311,7 +346,7 @@ function updateDial() {
   if (ok) tween($('#dial-num'), cm, 1);
   else $('#dial-num').textContent = '–';
   $('#dial-sub').innerHTML = ok
-    ? `<b>${(cm / 2.54).toFixed(1)}</b> in &nbsp;·&nbsp; eDPI <b>${Math.round(P().sens * P().dpi)}</b>`
+    ? `<b>${(cm / 2.54).toFixed(1)}</b> in &nbsp;·&nbsp; <abbr title="Effective DPI: sens × DPI">eDPI</abbr> <b>${Math.round(P().sens * P().dpi)}</b>`
     : 'Enter your sens and DPI';
   $('#dial-legend').innerHTML = `<span><i class="sw-you"></i>You</span>
     <span><i class="sw-band"></i>Common for ${game().custom ? 'tactical games' : game().short}</span>
@@ -359,6 +394,20 @@ function aimStats() {
   return { hs: mean(runs.map((h) => h.acc)), ttk: ttks.length ? mean(ttks) : null };
 }
 
+/** Days in a row with a warmup, counting today if you've done one. */
+function warmupStreak() {
+  const done = new Set(state.warmups.map((w) => dayKey(w.t)));
+  let streak = 0;
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  if (!done.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  while (done.has(dayKey(d))) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
 function renderToday() {
   const ws = state.warmups;
   const todayKey = dayKey(Date.now());
@@ -372,16 +421,9 @@ function renderToday() {
     d.setDate(d.getDate() - i);
     days.push(d);
   }
-  let streak = 0;
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  if (!done.has(dayKey(d))) d.setDate(d.getDate() - 1);
-  while (done.has(dayKey(d))) {
-    streak++;
-    d.setDate(d.getDate() - 1);
-  }
+  const streak = warmupStreak();
 
-  $('#today').innerHTML = `<div class="kicker"><span>03</span>Today</div>
+  $('#today').innerHTML = `<div class="kicker">Today</div>
     <div class="today lvl-${level}">
       <div class="meter">${meter(level)}</div>
       <div><div class="ready-state">${title}</div><div class="ready-sub">${sub}</div></div>
@@ -623,7 +665,7 @@ function trendSVG(values) {
   const span = Math.max(...values) - min || 1;
   const pts = values.map((v, i) => `${((i / (values.length - 1)) * W).toFixed(1)},${(H - 6 - ((v - min) / span) * (H - 14)).toFixed(1)}`);
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4ff3a" stop-opacity=".22"/><stop offset="1" stop-color="#d4ff3a" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent)" stop-opacity=".22"/><stop offset="1" style="stop-color:var(--accent)" stop-opacity="0"/></linearGradient></defs>
     <path class="area" d="M0,${H} L${pts.join(' L')} L${W},${H} Z"/>
     <polyline class="line" points="${pts.join(' ')}"/>
   </svg>`;
@@ -693,6 +735,22 @@ function showResults(id, res) {
   }
   const notes = res.kind === 'duel' ? duelNotes(id, res) : res.overshoot != null ? [overshootNote(res.overshoot)] : [];
 
+  const keyStat = res.kind === 'track' ? `${pct(res.onTarget)} on target` : res.kind === 'duel' ? `${pct(res.acc)} headshots` : `${pct(res.acc)} accuracy`;
+  shareData = {
+    text: `${s.name}: ${fmtInt(res.score)} points${g ? `, grade ${g[1]}` : ''}, ${keyStat}${isPB ? '. New personal best' : ''}. Warming up my aim on Lobby Ready:`,
+    card: {
+      kicker: isPB ? `${s.name} · new best` : `${s.name} · 60 s drill`,
+      big: fmtInt(res.score),
+      unit: g ? `points · ${g[2].toLowerCase()}` : 'points',
+      badge: g ? g[1] : null,
+      rows: res.kind === 'track'
+        ? [['Time on target', pct(res.onTarget)], ['Best score', fmtInt(pb)]]
+        : res.kind === 'duel'
+          ? [['Duels won', `${res.hits}/${res.hits + res.lost}`], ['Headshot rate', pct(res.acc)], ['Time to kill', res.ttk ? `${Math.round(res.ttk)} ms` : '–'], ['Best score', fmtInt(pb)]]
+          : [['Accuracy', pct(res.acc)], ['Hits', `${res.hits}/${res.shots}`], ['Time to kill', res.ttk ? `${Math.round(res.ttk)} ms` : '–'], ['Best score', fmtInt(pb)]],
+    },
+  };
+
   $('#results').innerHTML = `<div class="sheet frame">
     <div class="kicker"><span>${s.tag}</span>Drill complete</div>
     <h1 class="title">${s.name}</h1>
@@ -714,6 +772,7 @@ function showResults(id, res) {
       <button class="btn primary" data-act="retry">Play again<kbd>R</kbd></button>
       <button class="btn" data-act="menu">Menu<kbd>Esc</kbd></button>
     </div>
+    <div class="share-row"><span>Share your score</span>${shareButtons()}</div>
   </div>`;
   showScreen('results');
   tween($('#count-score'), res.score, 0, 1100);
@@ -728,6 +787,23 @@ function showWarmupSummary(rows) {
   saveState(state);
   squads.refreshMe(); // your squad finder card shows the new warmup
   const v = verdictOf(meanDelta);
+
+  const g = game();
+  const mins = routineMinutes(g);
+  const streak = warmupStreak();
+  const vs = meanDelta == null ? '' : ` (${signedPct(meanDelta)} vs my usual)`;
+  shareData = {
+    text: `Warmed up for ${g.custom ? 'my game' : g.name} in ${mins} min: ${v.title}${vs}.${streak > 1 ? ` ${streak}-day warmup streak.` : ''} Warm up before you queue:`,
+    card: {
+      kicker: `Warmup · ${g.custom ? 'my game' : g.name}${streak > 1 ? ` · ${streak}-day streak` : ''}`,
+      big: v.title,
+      unit: meanDelta == null ? 'first warmup saved' : `${signedPct(meanDelta)} vs my usual level`,
+      rows: rows.map((r) => {
+        const d = r.avg > 0 ? (r.res.score - r.avg) / r.avg : null;
+        return [SCENARIOS[r.id].name, d == null ? fmtInt(r.res.score) : signedPct(d), d == null ? '' : d >= 0 ? 'good' : 'bad'];
+      }),
+    },
+  };
 
   const list = rows.map((r, i) => {
     const d = r.avg > 0 ? (r.res.score - r.avg) / r.avg : null;
@@ -756,6 +832,7 @@ function showWarmupSummary(rows) {
       ${P().game === 'valorant' ? '<button class="btn" data-act="squads">Find a 5th →</button>' : ''}
       <button class="btn" data-act="menu">Menu<kbd>Esc</kbd></button>
     </div>
+    <div class="share-row"><span>Share your warmup</span>${shareButtons()}</div>
   </div>`;
   showScreen('results');
 }
@@ -923,6 +1000,16 @@ function showFinderResult({ cm, log }, startCm) {
   }).join('');
 
   const newSens = fmtSens(sensFor(cm, p.dpi, yawOf(p)), g.decimals);
+  const where = g.custom ? 'my game' : g.name;
+  shareData = {
+    text: `Found my ${where} sens with a blind A/B aim test: ${newSens} at ${p.dpi} DPI (${cm.toFixed(1)} cm/360). Find yours:`,
+    card: {
+      kicker: `Sensitivity finder · ${where}`,
+      big: cm.toFixed(1),
+      unit: `cm/360 · ${newSens} at ${p.dpi} DPI`,
+      rows: GAMES.filter((x) => !x.custom).map((x) => [x.name, fmtSens(sensFor(cm, p.dpi, x.yaw), x.decimals)]),
+    },
+  };
   $('#finder').innerHTML = `<div class="sheet frame">
     <div class="kicker"><span>Sens lab</span>Result</div>
     <div class="score-cap">Your sweet spot</div>
@@ -937,6 +1024,7 @@ function showFinderResult({ cm, log }, startCm) {
     ${finderAvg
       ? `<p class="note">Average of your last ${recent.length} tests: <b>${finderAvg.toFixed(1)} cm/360</b>. That's the most reliable number. <button class="link" data-act="applyAvg">Use the average</button></p>`
       : '<p class="note">One test is a good start. Run it again on another day to get an average, which is more reliable.</p>'}
+    <div class="share-row"><span>Share your sens</span>${shareButtons()}</div>
     <div class="kicker section-label"><span>↘</span>How it narrowed down</div>
     ${convergenceSVG(log, cm, startCm)}
     <details class="more"><summary>Round details</summary>
@@ -1035,6 +1123,14 @@ const actions = {
   applyAvg: () => finderAvg && applyCm(finderAvg),
   settings: openSettings,
   closeSettings,
+  theme: () => setTheme(theme() === 'light' ? 'dark' : 'light'),
+  shareSite: () => postOnX('Lobby Ready: find your mouse sensitivity, warm up your aim in 3 minutes, and find a 5th for Valorant ranked. Free, in the browser:'),
+  shareX: () => shareData && postOnX(shareData.text),
+  shareImage: async () => {
+    if (!shareData) return;
+    const msg = await shareImage(shareData.card, shareData.text);
+    if (msg) toast(msg);
+  },
 };
 
 document.addEventListener('click', (e) => {
@@ -1060,5 +1156,14 @@ document.addEventListener('keydown', (e) => {
 
 initMenu();
 applyProfile();
+renderThemeButton();
 renderMenu();
-if (returningFromLogin()) showSquads();
+
+// Phones and tablets without a mouse: say so up front.
+$('#mouse-notice').hidden = !matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
+
+// Test hook for the result screens, dev server only (removed from the build).
+if (import.meta.env.DEV) window.__lobbyReady = { state, record, save: () => saveState(state), showResults, showWarmupSummary, showFinderResult, actions };
+
+// Shared lobby links (…/lobby-ready/?squads) open the squad finder.
+if (returningFromLogin() || new URLSearchParams(location.search).has('squads')) showSquads();

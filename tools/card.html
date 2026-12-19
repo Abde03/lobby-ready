@@ -1,0 +1,8 @@
+<!doctype html><!-- Dev only: shows a sample result card for screenshots. -->
+<html><body style="margin:0;background:#0b0c0f"><img id="i" style="display:block;width:1200px">
+<script type="module">
+import '@fontsource-variable/unbounded'; import '@fontsource-variable/inter'; import '@fontsource-variable/jetbrains-mono';
+import { renderCard } from '/src/share.js';
+const b = await renderCard({ kicker: 'Warmup · Valorant · 4-day streak', big: 'Locked in', unit: '+6% vs my usual level', rows: [['Angle Hold', '+8%', 'good'], ['Jiggle Peek', '+4%', 'good'], ['Counter-Strafe', '-2%', 'bad'], ['Micro Precision', '+11%', 'good'], ['Strafe Track', '+5%', 'good']] });
+i.src = URL.createObjectURL(b);
+</script></body></html>

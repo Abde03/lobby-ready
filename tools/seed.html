@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Dev only: fills this browser with sample history (streak, best scores) for screenshots. -->
+<html><body><iframe id="f" src="/" style="width:800px;height:600px"></iframe><pre id="out">waiting</pre>
+<script>
+f.onload = () => setTimeout(() => {
+  const L = f.contentWindow.__lobbyReady;
+  const duel = (score) => ({ kind: 'duel', score, acc: 0.64, hits: 21, shots: 33, lost: 4, bodies: 4, walls: 2, ttk: 318, placement: 1.1 });
+  const flick = (score) => ({ kind: 'flick', score, acc: 0.82, hits: 64, shots: 78, kps: 1.07, ttk: 410, overshoot: 0.18 });
+  const track = (score) => ({ kind: 'track', score, onTarget: score / 1000, acc: null });
+  const kinds = { angle: duel, jiggle: duel, cstrafe: duel, grid: flick, wide: flick, micro: flick, strafe: track, smooth: track };
+  const base = { angle: 9800, jiggle: 8700, cstrafe: 7900, grid: 10400, wide: 8600, micro: 6900, strafe: 610, smooth: 680 };
+  for (const [id, b] of Object.entries(base)) for (const k of [0.9, 0.95, 1, 0.97, 1.04, 1.08]) L.record(L.state, id, kinds[id](Math.round(b * k)));
+  const day = 86400000;
+  for (const d of [3, 2, 1, 0]) L.state.warmups.push({ t: Date.now() - d * day, delta: 0.03 + d * 0.01 });
+  L.save();
+  out.textContent = 'seeded ' + Object.keys(base).length;
+}, 1200);
+</script></body></html>
